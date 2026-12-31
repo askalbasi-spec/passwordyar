@@ -29,7 +29,7 @@ function cleanFields(raw: unknown): Record<string, string> {
   return out;
 }
 
-/** ورودی نسخهٔ ۱ (login/note/card) را به مدل جدید تبدیل می‌کند. CVV2 و رمز کارت عمداً حذف می‌شود. */
+/** ورودی نسخهٔ ۱ (login/note/card) را به مدل جدید تبدیل می‌کند. CVV2 و رمز کارت حفظ می‌شود. */
 function fromV1(e: Record<string, unknown>, now: string): VaultItem | null {
   if (typeof e.id !== "string") return null;
   const pick = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, str(e[k])]).filter(([, v]) => v)) as Record<string, string>;
@@ -37,7 +37,7 @@ function fromV1(e: Record<string, unknown>, now: string): VaultItem | null {
   let fields: Record<string, string>;
   if (e.type === "login") { category = "site"; fields = { ...pick(["username", "password", "url"]), ...(str(e.note) ? { note: str(e.note)! } : {}) }; }
   else if (e.type === "note") { category = "document"; fields = { ...(str(e.text) ? { body: str(e.text)! } : {}), ...(str(e.note) ? { note: str(e.note)! } : {}) }; }
-  else if (e.type === "card") { category = "card"; fields = { ...pick(["bank", "holder", "number", "expiry", "sheba"]), ...(str(e.note) ? { note: str(e.note)! } : {}) }; }
+  else if (e.type === "card") { category = "card"; fields = { ...pick(["bank", "holder", "number", "expiry", "cvv2", "pin", "sheba"]), ...(str(e.note) ? { note: str(e.note)! } : {}) }; }
   else return null;
   return { id: e.id, category, title: str(e.title) ?? "", favorite: e.favorite === true, fields, createdAt: str(e.createdAt) ?? now, updatedAt: str(e.updatedAt) ?? now };
 }

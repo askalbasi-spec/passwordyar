@@ -130,7 +130,7 @@ describe("vault operations", () => {
     expect(removeCustomCategory(deleteItem(v, "1"), "custom:a").customCategories).toHaveLength(0);
     expect(subtitleOf(v.items[0], v.customCategories)).toBe("ali");
   });
-  it("migrates v1 vaults and drops CVV2/PIN", () => {
+  it("migrates v1 vaults and keeps CVV2/PIN", () => {
     const m = migrateVault({ items: [
       { id: "1", type: "login", title: "g", username: "u", password: "p", url: "x.com" },
       { id: "2", type: "card", title: "c", number: "6037", cvv2: "123", pin: "9999", bank: "b" },
@@ -140,16 +140,15 @@ describe("vault operations", () => {
     expect(m?.version).toBe(2);
     expect(m?.items).toHaveLength(3);
     expect(m?.items[0].fields).toEqual({ username: "u", password: "p", url: "x.com" });
-    expect(JSON.stringify(m)).not.toContain("123");
-    expect(JSON.stringify(m)).not.toContain("9999");
+    expect(m?.items[1].fields).toMatchObject({ cvv2: "123", pin: "9999", number: "6037" });
     expect(m?.items[2]).toMatchObject({ category: "document", fields: { body: "secret" } });
     expect(migrateVault(null)).toBeNull();
     expect(migrateVault({ version: 2, items: [{ id: "1", category: "site", title: "t", fields: { a: "b", c: 3 } }] })?.items[0].fields).toEqual({ a: "b" });
   });
-  it("schema has no CVV/PIN card fields", () => {
+  it("schema: card has CVV2/PIN as secrets; keys unique", () => {
     const card = BUILTIN_CATEGORIES.find((c) => c.id === "card")!;
-    expect(card.fields.map((f) => f.key)).not.toContain("cvv2");
-    expect(card.fields.map((f) => f.key)).not.toContain("pin");
+    expect(card.fields.find((f) => f.key === "cvv2")?.kind).toBe("secret");
+    expect(card.fields.find((f) => f.key === "pin")?.kind).toBe("secret");
     expect(new Set(BUILTIN_CATEGORIES.map((c) => c.id)).size).toBe(BUILTIN_CATEGORIES.length);
     for (const c of BUILTIN_CATEGORIES) expect(new Set(c.fields.map((f) => f.key)).size).toBe(c.fields.length);
   });
