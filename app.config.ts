@@ -1,7 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 
 // شناسهٔ بستهٔ اندروید؛ بعد از اولین انتشار قابل تغییر نیست. با متغیر ANDROID_PACKAGE جایگزین می‌شود.
-const bundleId = (process.env.ANDROID_PACKAGE ?? "ir.passwordyar.app")
+const bundleId = (process.env.ANDROID_PACKAGE || "ir.passwordyar.app")
   .toLowerCase()
   .replace(/[^a-z0-9.]/g, "")
   .replace(/\.+/g, ".")
@@ -32,7 +32,7 @@ const config: ExpoConfig = {
     },
     predictiveBackGestureEnabled: false,
     package: bundleId,
-    versionCode: Number(process.env.ANDROID_VERSION_CODE ?? 1),
+    versionCode: Number(process.env.ANDROID_VERSION_CODE || 1),
     permissions: ["USE_BIOMETRIC", "USE_FINGERPRINT", "VIBRATE"],
     blockedPermissions: ["READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "RECORD_AUDIO", "CAMERA"],
   },
