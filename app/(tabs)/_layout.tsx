@@ -16,7 +16,8 @@ export default function TabsLayout() {
       tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border, height: 62 + insets.bottom, paddingBottom: insets.bottom + 6, paddingTop: 6 },
       tabBarLabelStyle: { fontFamily: FONT_REGULAR, fontSize: 12 },
     }}>
-      <Tabs.Screen name="index" options={{ title: "گاوصندوق", tabBarIcon: icon("shield-checkmark") }} />
+      <Tabs.Screen name="index" options={{ title: "خزانه", tabBarIcon: icon("shield-checkmark") }} />
+      <Tabs.Screen name="health" options={{ title: "سلامت رمزها", tabBarIcon: icon("pulse") }} />
       <Tabs.Screen name="generator" options={{ title: "مولد رمز", tabBarIcon: icon("sparkles") }} />
       <Tabs.Screen name="settings" options={{ title: "تنظیمات", tabBarIcon: icon("settings") }} />
     </Tabs>

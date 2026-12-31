@@ -1,82 +1,152 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Alert, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { blankItem, ItemDetail, ItemEditor, ItemRow } from "@/components/ItemSheets";
-import { Chip, Field, IconButton, Notice, Sheet, Button } from "@/components/ui";
+import { Button, Card, Chip, Field, IconButton, Notice, Sheet, useKeyboardHeight } from "@/components/ui";
 import { Text } from "@/components/text";
+import { defaultRandom } from "@/lib/vault/crypto";
 import { useSession } from "@/lib/session";
 import { colors } from "@/lib/theme";
-import { CATEGORIES, ITEM_TYPE_LABEL, type ItemInput, type ItemType, type VaultItem } from "@/lib/vault/types";
-import { addItem, deleteItem, healthReport, makeId, searchItems, toggleFavorite, updateItem } from "@/lib/vault/vault";
-import { defaultRandom } from "@/lib/vault/crypto";
-import { useKeyboardHeight } from "@/components/ui";
+import { allCategories, findCategory, parseCustomFields, type CategoryDef } from "@/lib/vault/schema";
+import type { ItemInput } from "@/lib/vault/types";
+import { addCustomCategory, addItem, countByCategory, deleteItem, healthReport, makeId, removeCustomCategory, searchItems, toggleFavorite, updateItem } from "@/lib/vault/vault";
+
+type Doc = ReturnType<typeof addItem>;
 
 export default function VaultScreen() {
   const { vault, save } = useSession();
   const insets = useSafeAreaInsets();
   const kb = useKeyboardHeight();
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("all");
+  const [active, setActive] = useState<string | null>(null);
   const [favOnly, setFavOnly] = useState(false);
-  const [chooser, setChooser] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newFields, setNewFields] = useState("");
   const [editing, setEditing] = useState<{ id: string | null; input: ItemInput } | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  const items = useMemo(() => searchItems(vault.items, { query, category, favoritesOnly: favOnly }), [vault.items, query, category, favOnly]);
-  const health = useMemo(() => healthReport(vault.items), [vault.items]);
-  const open: VaultItem | undefined = vault.items.find((i) => i.id === openId);
-  const run = async (next: ReturnType<typeof addItem>) => {
+  const custom = vault.customCategories;
+  const cats = useMemo(() => allCategories(custom), [custom]);
+  const counts = useMemo(() => countByCategory(vault.items, custom), [vault.items, custom]);
+  const health = useMemo(() => healthReport(vault.items, custom), [vault.items, custom]);
+  const searching = query.trim().length > 0 || favOnly || active !== null;
+  const items = useMemo(() => searchItems(vault.items, { query, category: active ?? "all", favoritesOnly: favOnly }, custom), [vault.items, query, active, favOnly, custom]);
+  const open = vault.items.find((i) => i.id === openId);
+  const activeCat: CategoryDef | undefined = active ? findCategory(active, custom) : undefined;
+  const issues = health.weak.length + health.reused.length + health.old.length + health.expiring.length;
+
+  const run = async (next: Doc) => {
     try { setError(""); await save(next); } catch { setError("ذخیره‌سازی ناموفق بود؛ شاید حافظهٔ گوشی پر است."); }
+  };
+  const startNew = (cat: string) => { setPicker(false); setEditing({ id: null, input: blankItem(cat) }); };
+  const createCustom = () => {
+    const fields = parseCustomFields(newFields);
+    if (!newName.trim() || fields.length === 0) return;
+    const id = `custom:${makeId(defaultRandom).slice(0, 8)}`;
+    void run(addCustomCategory(vault, { id, label: newName.trim(), fields }));
+    setCreating(false); setNewName(""); setNewFields("");
+  };
+  const deleteCustom = (id: string, label: string) => {
+    if (vault.items.some((i) => i.category === id)) { Alert.alert("حذف مخزن", "ابتدا موارد این مخزن را حذف کنید."); return; }
+    Alert.alert("حذف مخزن", `مخزن «${label}» حذف شود؟`, [{ text: "انصراف", style: "cancel" }, { text: "حذف", style: "destructive", onPress: () => { setActive(null); void run(removeCustomCategory(vault, id)); } }]);
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 8 }}>
       <View style={{ paddingHorizontal: 16 }}>
-        <Text style={{ color: colors.text, fontSize: 22, fontWeight: "700", textAlign: "right", marginBottom: 10 }}>گاوصندوق</Text>
-        <Field label="" placeholder="جست‌وجو در عنوان، نام کاربری، سایت…" value={query} onChangeText={setQuery} />
+        <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 8, marginBottom: 8 }}>
+          {activeCat ? <IconButton icon="arrow-forward" label="بازگشت" onPress={() => setActive(null)} /> : null}
+          <Text style={{ color: colors.teal, fontSize: 22, fontWeight: "700", textAlign: "right", flex: 1 }}>{activeCat ? activeCat.label : "پسوردیار"}</Text>
+          {activeCat?.custom ? <IconButton icon="trash-outline" color={colors.danger} label="حذف مخزن" onPress={() => deleteCustom(activeCat.id, activeCat.label)} /> : null}
+        </View>
+        {!activeCat ? <Text style={{ color: colors.muted, textAlign: "right", marginBottom: 8 }}>خزانهٔ امن اطلاعات شما</Text> : null}
+        <Field label="" placeholder="جست‌وجو در خزانهٔ امن…" value={query} onChangeText={setQuery} />
       </View>
-      <View style={{ height: 44 }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8, flexDirection: "row-reverse" }}>
-          <Chip label="همه" active={category === "all" && !favOnly} onPress={() => { setCategory("all"); setFavOnly(false); }} />
-          <Chip label="★ برگزیده" active={favOnly} onPress={() => setFavOnly((v) => !v)} />
-          {CATEGORIES.map((c) => <Chip key={c} label={c} active={category === c} onPress={() => setCategory(category === c ? "all" : c)} />)}
-        </ScrollView>
-      </View>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 + kb }} keyboardShouldPersistTaps="handled">
+
+      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 0, paddingBottom: 120 + kb }} keyboardShouldPersistTaps="handled">
         {error ? <Notice tone="error" text={error} /> : null}
-        {health.total > 0 && (health.weak.length > 0 || health.reused.length > 0) ? (
-          <Notice text={`سلامت رمزها ${health.score}٪ — ${health.weak.length} رمز ضعیف و ${health.reused.length} گروه رمز تکراری دارید. بهتر است آن‌ها را عوض کنید.`} />
-        ) : null}
-        {items.length === 0 ? (
-          <Text style={{ color: colors.muted, textAlign: "center", marginTop: 48, lineHeight: 26 }}>
-            {vault.items.length === 0 ? "گاوصندوق خالی است.\nبا دکمهٔ + اولین رمز یا کارت خود را اضافه کنید." : "موردی پیدا نشد."}
-          </Text>
-        ) : items.map((item) => <ItemRow key={item.id} item={item} onPress={() => setOpenId(item.id)} />)}
+        {!searching ? (
+          <>
+            <Card style={{ flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center" }}>
+              <View>
+                <Text style={{ color: colors.muted, fontSize: 12, textAlign: "right" }}>اطلاعات ذخیره‌شده</Text>
+                <Text style={{ color: colors.text, fontSize: 28, fontWeight: "700", textAlign: "right" }}>{vault.items.length}</Text>
+              </View>
+              <View style={{ alignItems: "flex-start" }}>
+                <Text style={{ color: colors.muted, fontSize: 12 }}>امنیت خزانه</Text>
+                <Text style={{ color: issues === 0 ? colors.ok : colors.gold, fontWeight: "700" }}>{issues === 0 ? "قفل فعال · بدون هشدار" : `قفل فعال · ${issues} هشدار`}</Text>
+              </View>
+            </Card>
+            <Text style={{ color: colors.text, fontWeight: "700", textAlign: "right", marginVertical: 8 }}>مخازن اطلاعات</Text>
+            <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: 10 }}>
+              {counts.map(({ category, count }) => (
+                <Pressable key={category.id} accessibilityRole="button" accessibilityLabel={category.label} onPress={() => setActive(category.id)}
+                  style={({ pressed }) => ({ width: "31%", minHeight: 104, alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: pressed ? colors.cardAlt : colors.card, borderRadius: 16, borderWidth: 1, borderColor: count ? colors.tealDark : colors.border, padding: 8 })}>
+                  <Ionicons name={category.icon} size={28} color={colors.teal} />
+                  <Text numberOfLines={2} style={{ color: colors.text, fontSize: 12, textAlign: "center" }}>{category.label}</Text>
+                  {count ? <Text style={{ color: colors.gold, fontSize: 12 }}>{count}</Text> : null}
+                </Pressable>
+              ))}
+              <Pressable accessibilityRole="button" onPress={() => setCreating(true)}
+                style={{ width: "31%", minHeight: 104, alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 16, borderWidth: 1, borderStyle: "dashed", borderColor: colors.tealDark, padding: 8 }}>
+                <Ionicons name="add-circle-outline" size={28} color={colors.teal} />
+                <Text style={{ color: colors.text, fontSize: 12, textAlign: "center" }}>مخزن جدید</Text>
+              </Pressable>
+            </View>
+            {vault.items.length > 0 ? (
+              <View style={{ marginTop: 16 }}>
+                <Chip label="★ برگزیده‌ها" active={false} onPress={() => setFavOnly(true)} />
+              </View>
+            ) : null}
+          </>
+        ) : (
+          <>
+            {active || favOnly ? (
+              <View style={{ flexDirection: "row-reverse", gap: 8, marginBottom: 8 }}>
+                <Chip label="★ برگزیده" active={favOnly} onPress={() => setFavOnly((v) => !v)} />
+                {favOnly && !active ? <Chip label="همه" active={false} onPress={() => setFavOnly(false)} /> : null}
+              </View>
+            ) : null}
+            {items.length === 0 ? (
+              <Text style={{ color: colors.muted, textAlign: "center", marginTop: 40, lineHeight: 26 }}>
+                {activeCat ? `هنوز موردی در «${activeCat.label}» نیست.\nبا دکمهٔ + اضافه کنید.` : "موردی پیدا نشد."}
+              </Text>
+            ) : items.map((item) => <ItemRow key={item.id} item={item} custom={custom} onPress={() => setOpenId(item.id)} />)}
+          </>
+        )}
       </ScrollView>
 
-      <Pressable accessibilityRole="button" accessibilityLabel="افزودن" onPress={() => setChooser(true)}
+      <Pressable accessibilityRole="button" accessibilityLabel="افزودن" onPress={() => (activeCat ? startNew(activeCat.id) : setPicker(true))}
         style={{ position: "absolute", bottom: 24, left: 20, width: 60, height: 60, borderRadius: 30, backgroundColor: colors.teal, alignItems: "center", justifyContent: "center", elevation: 6 }}>
-        <Ionicons name="add" size={32} color="#04201C" />
+        <Ionicons name="add" size={32} color={colors.onPrimary} />
       </Pressable>
 
-      <Sheet visible={chooser} onClose={() => setChooser(false)} title="چه چیزی اضافه شود؟">
-        {(["login", "card", "note"] as ItemType[]).map((t) => (
-          <Button key={t} style={{ marginBottom: 10 }} kind="ghost" icon={t === "login" ? "key" : t === "card" ? "card" : "document-text"} label={ITEM_TYPE_LABEL[t]}
-            onPress={() => { setChooser(false); setEditing({ id: null, input: blankItem(t) }); }} />
+      <Sheet visible={picker} onClose={() => setPicker(false)} title="در کدام مخزن اضافه شود؟">
+        {cats.map((c) => (
+          <Button key={c.id} style={{ marginBottom: 8 }} kind="ghost" icon={c.icon} label={c.label} onPress={() => startNew(c.id)} />
         ))}
       </Sheet>
 
-      <ItemEditor visible={!!editing} initial={editing?.input ?? null} onClose={() => setEditing(null)}
+      <Sheet visible={creating} onClose={() => setCreating(false)} title="مخزن سفارشی جدید">
+        <Notice tone="info" text={"نام مخزن را بنویسید و فیلدها را هر کدام در یک خط. اگر فیلدی محرمانه است (مثل رمز)، اول خط یک * بگذارید."} />
+        <Field label="نام مخزن (مثلاً اطلاعات دفتر مهندسی)" value={newName} onChangeText={setNewName} />
+        <Field label={"فیلدها (هر خط یکی)\nمثال:\nسامانه\nنام کاربری\n*رمز عبور"} multiline value={newFields} onChangeText={setNewFields} />
+        <Button label="ساخت مخزن" disabled={!newName.trim() || parseCustomFields(newFields).length === 0} onPress={createCustom} />
+      </Sheet>
+
+      <ItemEditor visible={!!editing} initial={editing?.input ?? null} custom={custom} onClose={() => setEditing(null)}
         onSave={(input) => {
           const id = editing?.id;
           setEditing(null);
           void run(id ? updateItem(vault, id, input) : addItem(vault, input, makeId(defaultRandom)));
         }} />
 
-      <ItemDetail item={open && !editing ? open : null} onClose={() => setOpenId(null)}
+      <ItemDetail item={open && !editing ? open : null} custom={custom} onClose={() => setOpenId(null)}
         onEdit={() => { if (open) { const { id, createdAt, updatedAt, ...input } = open; void createdAt; void updatedAt; setEditing({ id, input }); } }}
         onFavorite={() => open && void run(toggleFavorite(vault, open.id))}
         onDelete={() => { if (open) { setOpenId(null); void run(deleteItem(vault, open.id)); } }} />

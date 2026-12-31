@@ -38,7 +38,7 @@ export function Screen({ children, scroll = true, title, right }: { children: Re
 
 export function Button({ label, onPress, kind = "primary", icon, disabled, style }: { label: string; onPress: () => void; kind?: "primary" | "ghost" | "danger"; icon?: keyof typeof Ionicons.glyphMap; disabled?: boolean; style?: ViewStyle }) {
   const bg = kind === "primary" ? colors.teal : kind === "danger" ? "transparent" : colors.cardAlt;
-  const fg = kind === "primary" ? "#04201C" : kind === "danger" ? colors.danger : colors.text;
+  const fg = kind === "primary" ? "#1A1200" : kind === "danger" ? colors.danger : colors.text;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress}
       style={({ pressed }) => [styles.button, { backgroundColor: bg, opacity: disabled ? 0.45 : pressed ? 0.8 : 1, borderColor: kind === "danger" ? colors.danger : "transparent", borderWidth: kind === "danger" ? 1 : 0 }, style]}>
@@ -100,7 +100,7 @@ export function Chip({ label, active, onPress }: { label: string; active: boolea
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress}
       style={[styles.chip, { backgroundColor: active ? colors.teal : colors.card, borderColor: active ? colors.teal : colors.border }]}>
-      <Text style={{ color: active ? "#04201C" : colors.text, fontSize: 13, fontWeight: active ? "700" : "400" }}>{label}</Text>
+      <Text style={{ color: active ? "#1A1200" : colors.text, fontSize: 13, fontWeight: active ? "700" : "400" }}>{label}</Text>
     </Pressable>
   );
 }

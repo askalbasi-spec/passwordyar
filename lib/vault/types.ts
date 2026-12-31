@@ -1,33 +1,12 @@
-export type ItemType = "login" | "note" | "card";
+import type { CustomCategory } from "./schema";
 
-export const CATEGORIES = ["عمومی", "بانک", "شبکه اجتماعی", "ایمیل", "کار", "خرید", "سایر"] as const;
-export type Category = (typeof CATEGORIES)[number];
-
-export const ITEM_TYPE_LABEL: Record<ItemType, string> = { login: "حساب کاربری", note: "یادداشت امن", card: "کارت بانکی" };
-
-/** یک مورد در گاوصندوق؛ فیلدهای هر نوع اختیاری‌اند. */
+/** یک مورد در خزانه؛ فیلدها بر اساس تعریف دسته (schema) تعیین می‌شوند. */
 export interface VaultItem {
   id: string;
-  type: ItemType;
-  title: string;
   category: string;
+  title: string;
   favorite: boolean;
-  // حساب کاربری
-  username?: string;
-  password?: string;
-  url?: string;
-  // یادداشت امن
-  text?: string;
-  // کارت بانکی
-  bank?: string;
-  holder?: string;
-  number?: string;
-  expiry?: string;
-  cvv2?: string;
-  pin?: string;
-  sheba?: string;
-  // مشترک
-  note?: string;
+  fields: Record<string, string>;
   createdAt: string;
   updatedAt: string;
 }
@@ -35,46 +14,64 @@ export interface VaultItem {
 export type ItemInput = Omit<VaultItem, "id" | "createdAt" | "updatedAt">;
 
 export interface VaultData {
-  version: 1;
+  version: 2;
   items: VaultItem[];
+  customCategories: CustomCategory[];
 }
 
-export const emptyVault = (): VaultData => ({ version: 1, items: [] });
+export const emptyVault = (): VaultData => ({ version: 2, items: [], customCategories: [] });
 
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+
+function cleanFields(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (raw && typeof raw === "object") for (const [k, v] of Object.entries(raw as Record<string, unknown>)) if (typeof v === "string" && v !== "") out[k] = v;
+  return out;
+}
+
+/** ورودی نسخهٔ ۱ (login/note/card) را به مدل جدید تبدیل می‌کند. CVV2 و رمز کارت عمداً حذف می‌شود. */
+function fromV1(e: Record<string, unknown>, now: string): VaultItem | null {
+  if (typeof e.id !== "string") return null;
+  const pick = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, str(e[k])]).filter(([, v]) => v)) as Record<string, string>;
+  let category: string;
+  let fields: Record<string, string>;
+  if (e.type === "login") { category = "site"; fields = { ...pick(["username", "password", "url"]), ...(str(e.note) ? { note: str(e.note)! } : {}) }; }
+  else if (e.type === "note") { category = "document"; fields = { ...(str(e.text) ? { body: str(e.text)! } : {}), ...(str(e.note) ? { note: str(e.note)! } : {}) }; }
+  else if (e.type === "card") { category = "card"; fields = { ...pick(["bank", "holder", "number", "expiry", "sheba"]), ...(str(e.note) ? { note: str(e.note)! } : {}) }; }
+  else return null;
+  return { id: e.id, category, title: str(e.title) ?? "", favorite: e.favorite === true, fields, createdAt: str(e.createdAt) ?? now, updatedAt: str(e.updatedAt) ?? now };
+}
 
 /** داده را پس از رمزگشایی اعتبارسنجی می‌کند؛ ورودی نامعتبر null می‌دهد. */
 export function migrateVault(raw: unknown): VaultData | null {
   if (!raw || typeof raw !== "object") return null;
   const record = raw as Record<string, unknown>;
   if (!Array.isArray(record.items)) return null;
+  const now = new Date().toISOString();
   const items: VaultItem[] = [];
   for (const entry of record.items) {
     if (!entry || typeof entry !== "object") continue;
     const e = entry as Record<string, unknown>;
-    if (typeof e.id !== "string" || (e.type !== "login" && e.type !== "note" && e.type !== "card")) continue;
-    const now = new Date().toISOString();
-    items.push({
-      id: e.id,
-      type: e.type,
-      title: str(e.title) ?? "",
-      category: str(e.category) ?? "عمومی",
-      favorite: e.favorite === true,
-      username: str(e.username),
-      password: str(e.password),
-      url: str(e.url),
-      text: str(e.text),
-      bank: str(e.bank),
-      holder: str(e.holder),
-      number: str(e.number),
-      expiry: str(e.expiry),
-      cvv2: str(e.cvv2),
-      pin: str(e.pin),
-      sheba: str(e.sheba),
-      note: str(e.note),
-      createdAt: str(e.createdAt) ?? now,
-      updatedAt: str(e.updatedAt) ?? now,
-    });
+    if (record.version === 2) {
+      if (typeof e.id !== "string" || typeof e.category !== "string") continue;
+      items.push({ id: e.id, category: e.category, title: str(e.title) ?? "", favorite: e.favorite === true, fields: cleanFields(e.fields), createdAt: str(e.createdAt) ?? now, updatedAt: str(e.updatedAt) ?? now });
+    } else {
+      const item = fromV1(e, now);
+      if (item) items.push(item);
+    }
   }
-  return { version: 1, items };
+  const customCategories: CustomCategory[] = [];
+  if (Array.isArray(record.customCategories)) {
+    for (const c of record.customCategories) {
+      if (!c || typeof c !== "object") continue;
+      const cc = c as Record<string, unknown>;
+      if (typeof cc.id !== "string" || typeof cc.label !== "string" || !Array.isArray(cc.fields)) continue;
+      const fields = cc.fields.flatMap((f) => {
+        const ff = f as Record<string, unknown>;
+        return ff && typeof ff.key === "string" && typeof ff.label === "string" ? [{ key: ff.key, label: ff.label, secret: ff.secret === true }] : [];
+      });
+      customCategories.push({ id: cc.id, label: cc.label, fields });
+    }
+  }
+  return { version: 2, items, customCategories };
 }
