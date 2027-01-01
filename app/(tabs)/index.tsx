@@ -1,11 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
-import { Alert, Pressable, ScrollView, View } from "react-native";
+import { Alert, Image, Pressable, ScrollView, ToastAndroid, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { blankItem, ItemDetail, ItemEditor, ItemRow } from "@/components/ItemSheets";
 import { Button, Card, Chip, Field, IconButton, Notice, Sheet, useKeyboardHeight } from "@/components/ui";
 import { Text } from "@/components/text";
+import { pickImageBase64 } from "@/lib/images";
 import { defaultRandom } from "@/lib/vault/crypto";
 import { useSession } from "@/lib/session";
 import { colors } from "@/lib/theme";
@@ -16,7 +17,9 @@ import { addCustomCategory, addItem, countByCategory, deleteItem, healthReport, 
 type Doc = ReturnType<typeof addItem>;
 
 export default function VaultScreen() {
-  const { vault, save } = useSession();
+  const { vault, save, avatar, prefs, setPrefs, setAvatar, discardImages } = useSession();
+  const [profile, setProfile] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
   const insets = useSafeAreaInsets();
   const kb = useKeyboardHeight();
   const [query, setQuery] = useState("");
@@ -59,12 +62,25 @@ export default function VaultScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 8 }}>
       <View style={{ paddingHorizontal: 16 }}>
-        <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 8, marginBottom: 8 }}>
-          {activeCat ? <IconButton icon="arrow-forward" label="بازگشت" onPress={() => setActive(null)} /> : null}
-          <Text style={{ color: colors.teal, fontSize: 22, fontWeight: "700", textAlign: "right", flex: 1 }}>{activeCat ? activeCat.label : "پسوردیار"}</Text>
-          {activeCat?.custom ? <IconButton icon="trash-outline" color={colors.danger} label="حذف مخزن" onPress={() => deleteCustom(activeCat.id, activeCat.label)} /> : null}
-        </View>
-        {!activeCat ? <Text style={{ color: colors.muted, textAlign: "right", marginBottom: 8 }}>خزانهٔ امن اطلاعات شما</Text> : null}
+        {activeCat ? (
+          <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 8, marginBottom: 8 }}>
+            <IconButton icon="arrow-forward" label="بازگشت" onPress={() => setActive(null)} />
+            <Text style={{ color: colors.teal, fontSize: 22, fontWeight: "700", textAlign: "right", flex: 1 }}>{activeCat.label}</Text>
+            {activeCat.custom ? <IconButton icon="trash-outline" color={colors.danger} label="حذف مخزن" onPress={() => deleteCustom(activeCat.id, activeCat.label)} /> : null}
+          </View>
+        ) : (
+          <Pressable accessibilityRole="button" accessibilityLabel="ویرایش پروفایل" onPress={() => { setNameDraft(prefs.profileName); setProfile(true); }}
+            style={{ flexDirection: "row-reverse", alignItems: "center", gap: 12, marginBottom: 10 }}>
+            <View style={{ width: 56, height: 56, borderRadius: 28, overflow: "hidden", borderWidth: 2, borderColor: colors.teal, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" }}>
+              {avatar ? <Image source={{ uri: `data:image/jpeg;base64,${avatar}` }} style={{ width: 56, height: 56 }} /> : <Ionicons name="person" size={28} color={colors.teal} />}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.text, fontSize: 19, fontWeight: "700", textAlign: "right" }}>{prefs.profileName ? `سلام، ${prefs.profileName}` : "نام خود را وارد کنید"}</Text>
+              <Text style={{ color: colors.teal, textAlign: "right", fontSize: 13 }}>پسوردیار · خزانهٔ امن اطلاعات شما</Text>
+            </View>
+            <Ionicons name="create-outline" size={20} color={colors.muted} />
+          </Pressable>
+        )}
         <Field label="" placeholder="جست‌وجو در خزانهٔ امن…" value={query} onChangeText={setQuery} />
       </View>
 
@@ -126,6 +142,23 @@ export default function VaultScreen() {
         <Ionicons name="add" size={32} color={colors.onPrimary} />
       </Pressable>
 
+      <Sheet visible={profile} onClose={() => setProfile(false)} title="پروفایل">
+        <View style={{ alignItems: "center", marginBottom: 12 }}>
+          <View style={{ width: 96, height: 96, borderRadius: 48, overflow: "hidden", borderWidth: 2, borderColor: colors.teal, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" }}>
+            {avatar ? <Image source={{ uri: `data:image/jpeg;base64,${avatar}` }} style={{ width: 96, height: 96 }} /> : <Ionicons name="person" size={48} color={colors.teal} />}
+          </View>
+        </View>
+        <Field label="نام شما" value={nameDraft} onChangeText={setNameDraft} autoCapitalize="words" />
+        <View style={{ flexDirection: "row-reverse", gap: 8, marginBottom: 8 }}>
+          {(["gallery", "camera"] as const).map((src) => (
+            <Button key={src} style={{ flex: 1 }} kind="ghost" icon={src === "camera" ? "camera" : "images"} label={src === "camera" ? "دوربین" : "گالری"}
+              onPress={() => void pickImageBase64(src, 256, 0.7).then((b) => { if (b) void setAvatar(b); }).catch((e: Error) => ToastAndroid.show(e.message, ToastAndroid.LONG))} />
+          ))}
+        </View>
+        {avatar ? <Button kind="danger" label="حذف عکس" onPress={() => void setAvatar(null)} style={{ marginBottom: 8 }} /> : null}
+        <Button label="ذخیره" onPress={() => { void setPrefs({ profileName: nameDraft.trim() }); setProfile(false); }} />
+      </Sheet>
+
       <Sheet visible={picker} onClose={() => setPicker(false)} title="در کدام مخزن اضافه شود؟">
         {cats.map((c) => (
           <Button key={c.id} style={{ marginBottom: 8 }} kind="ghost" icon={c.icon} label={c.label} onPress={() => startNew(c.id)} />
@@ -149,7 +182,7 @@ export default function VaultScreen() {
       <ItemDetail item={open && !editing ? open : null} custom={custom} onClose={() => setOpenId(null)}
         onEdit={() => { if (open) { const { id, createdAt, updatedAt, ...input } = open; void createdAt; void updatedAt; setEditing({ id, input }); } }}
         onFavorite={() => open && void run(toggleFavorite(vault, open.id))}
-        onDelete={() => { if (open) { setOpenId(null); void run(deleteItem(vault, open.id)); } }} />
+        onDelete={() => { if (open) { setOpenId(null); discardImages(open.images ?? []); void run(deleteItem(vault, open.id)); } }} />
     </View>
   );
 }

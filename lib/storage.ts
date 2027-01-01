@@ -9,9 +9,11 @@ export interface Prefs {
   biometric: boolean;
   failedAttempts: number;
   lockUntil: number; // epoch ms
+  profileName: string;
+  reminders: boolean;
 }
 
-export const DEFAULT_PREFS: Prefs = { autoLockSeconds: 30, clipboardSeconds: 30, biometric: false, failedAttempts: 0, lockUntil: 0 };
+export const DEFAULT_PREFS: Prefs = { autoLockSeconds: 30, clipboardSeconds: 30, biometric: false, failedAttempts: 0, lockUntil: 0, profileName: "", reminders: true };
 
 export async function loadPrefs(): Promise<Prefs> {
   try {
@@ -25,7 +27,10 @@ export async function loadPrefs(): Promise<Prefs> {
 export const savePrefs = (prefs: Prefs) => AsyncStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
 export const loadVaultText = () => AsyncStorage.getItem(VAULT_KEY);
 export const saveVaultText = (text: string) => AsyncStorage.setItem(VAULT_KEY, text);
-export const clearAll = () => AsyncStorage.multiRemove([VAULT_KEY, PREFS_KEY]);
+export const AVATAR_KEY = "pyar.avatar.v1";
+export const loadAvatar = () => AsyncStorage.getItem(AVATAR_KEY).catch(() => null);
+export const saveAvatar = (base64: string | null) => (base64 ? AsyncStorage.setItem(AVATAR_KEY, base64) : AsyncStorage.removeItem(AVATAR_KEY));
+export const clearAll = () => AsyncStorage.multiRemove([VAULT_KEY, PREFS_KEY, AVATAR_KEY]);
 
 /** مدت قفل پس از چند بار رمز اشتباه: از بار سوم به بعد افزایشی. */
 export function lockoutSeconds(failed: number): number {

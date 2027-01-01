@@ -52,7 +52,10 @@ export function SetupScreen() {
 }
 
 export function UnlockScreen() {
-  const { unlock, unlockBiometric, prefs, lockedForSeconds } = useSession();
+  const { unlock, unlockWithRecovery, unlockBiometric, prefs, lockedForSeconds } = useSession();
+  const [recover, setRecover] = useState(false);
+  const [recKey, setRecKey] = useState("");
+  const [newPw, setNewPw] = useState("");
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -78,6 +81,32 @@ export function UnlockScreen() {
       setBusy(false);
     }
   };
+  const submitRecovery = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const ok = await unlockWithRecovery(recKey, newPw);
+      if (!ok) setError("کلید بازیابی نادرست است.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "خطا");
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (recover) {
+    return (
+      <Shell>
+        <Text style={{ color: colors.muted, textAlign: "right", lineHeight: 24, marginBottom: 12 }}>کلید بازیابی ۳۲ نویسه‌ای را که هنگام ساخت خزانه یادداشت کردید وارد کنید و یک رمز اصلی جدید بسازید. اطلاعات شما حفظ می‌شود.</Text>
+        <Field label="کلید بازیابی (مثلاً ABCD-EFGH-…)" value={recKey} onChangeText={setRecKey} autoCapitalize="characters" />
+        <Field label="رمز اصلی جدید (حداقل ۸ نویسه)" secret value={newPw} onChangeText={setNewPw} />
+        <StrengthBar password={newPw} />
+        {error ? <Text style={{ color: colors.danger, textAlign: "right", marginBottom: 8 }}>{error}</Text> : null}
+        {lockedForSeconds > 0 ? <Notice tone="error" text={`به دلیل چند بار تلاش ناموفق، ${lockedForSeconds} ثانیه صبر کنید.`} /> : null}
+        <Button label={busy ? "در حال بازیابی…" : "بازیابی و تعیین رمز جدید"} disabled={busy || lockedForSeconds > 0 || recKey.replace(/[^A-Za-z2-7]/g, "").length < 32 || newPw.length < MIN_MASTER_LENGTH} onPress={submitRecovery} />
+        <Button style={{ marginTop: 10 }} kind="ghost" label="بازگشت" onPress={() => { setRecover(false); setError(""); }} />
+      </Shell>
+    );
+  }
   return (
     <Shell>
       <Text style={{ color: colors.muted, textAlign: "center", marginBottom: 16 }}>برای باز کردن گاوصندوق، رمز اصلی را وارد کنید.</Text>
@@ -86,6 +115,24 @@ export function UnlockScreen() {
       {lockedForSeconds > 0 ? <Notice tone="error" text={`به دلیل چند بار رمز اشتباه، ${lockedForSeconds} ثانیه صبر کنید.`} /> : null}
       <Button label={busy ? "در حال بازکردن…" : "باز کردن"} disabled={!pw || busy || lockedForSeconds > 0} onPress={submit} />
       {prefs.biometric ? <Button style={{ marginTop: 12 }} kind="ghost" icon="finger-print" label="اثر انگشت / قفل گوشی" disabled={lockedForSeconds > 0} onPress={() => void unlockBiometric()} /> : null}
+      <Button style={{ marginTop: 12 }} kind="ghost" label="رمز اصلی را فراموش کرده‌ام" onPress={() => { setRecover(true); setError(""); }} />
+    </Shell>
+  );
+}
+
+export function RecoveryKeyScreen() {
+  const { recoveryToShow, dismissRecovery, copySecret } = useSession();
+  const [copied, setCopied] = useState(false);
+  if (!recoveryToShow) return null;
+  return (
+    <Shell>
+      <Text style={{ color: colors.text, fontSize: 20, fontWeight: "700", textAlign: "center", marginBottom: 8 }}>کلید بازیابی شما</Text>
+      <Notice text={"اگر رمز اصلی را فراموش کنید، فقط با همین کلید می‌توانید به اطلاعاتتان برگردید. آن را روی کاغذ بنویسید و جایی امن نگه دارید. این کلید دوباره نمایش داده نمی‌شود (البته می‌توانید از تنظیمات کلید تازه بسازید). هر کس این کلید را داشته باشد می‌تواند خزانه را باز کند؛ آن را عکس نگیرید و برای کسی نفرستید."} />
+      <View style={{ backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.teal, padding: 16, marginBottom: 12 }}>
+        <Text selectable style={{ color: colors.teal, fontSize: 22, textAlign: "center", letterSpacing: 2, writingDirection: "ltr", lineHeight: 36 }}>{recoveryToShow.replace(/(.{19})-/, "$1\n")}</Text>
+      </View>
+      <Button kind="ghost" icon="copy-outline" label={copied ? "کپی شد (کلیپ‌بورد به‌زودی پاک می‌شود)" : "کپی کلید"} onPress={() => void copySecret(recoveryToShow).then(() => setCopied(true))} />
+      <Button style={{ marginTop: 12 }} label="یادداشت کردم، ادامه" onPress={dismissRecovery} />
     </Shell>
   );
 }

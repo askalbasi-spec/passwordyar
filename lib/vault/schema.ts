@@ -1,6 +1,6 @@
 import type { Ionicons } from "@expo/vector-icons";
 
-export type FieldKind = "text" | "secret" | "multiline" | "date" | "url" | "phone" | "card";
+export type FieldKind = "text" | "secret" | "multiline" | "date" | "url" | "phone" | "card" | "location";
 
 export interface FieldDef {
   key: string;
@@ -12,6 +12,10 @@ export interface FieldDef {
   expiry?: boolean;
   /** نشان داده‌شدن هشدار هنگام ورود این فیلد */
   warn?: string;
+  /** عنوان بخش (در فرم و نمایش) */
+  group?: string;
+  /** گزینه‌های پیشنهادی برای انتخاب سریع */
+  suggestions?: string[];
 }
 
 export interface CategoryDef {
@@ -30,6 +34,8 @@ const u = (key: string, label: string): FieldDef => ({ key, label, kind: "url" }
 const p = (key: string, label: string): FieldDef => ({ key, label, kind: "phone" });
 const d = (key: string, label: string, expiry = false): FieldDef => ({ key, label, kind: "date", expiry });
 const m = (key: string, label: string): FieldDef => ({ key, label, kind: "multiline" });
+const G = (group: string, f: FieldDef): FieldDef => ({ ...f, group });
+const BANKS = ["ملی","ملت","سپه","تجارت","صادرات","پارسیان","پاسارگاد","رفاه","کشاورزی","مسکن","سامان","اقتصاد نوین","شهر","آینده","دی","سینا","صنعت و معدن","توسعه صادرات","قرض‌الحسنه مهر","بلو"];
 const secretNote = (key: string, label: string): FieldDef => ({ key, label, kind: "secret" });
 
 export const BUILTIN_CATEGORIES: CategoryDef[] = [
@@ -39,13 +45,15 @@ export const BUILTIN_CATEGORIES: CategoryDef[] = [
     fields: [t("network", "نام شبکه"), u("profile", "نشانی پروفایل"), t("username", "نام کاربری"), s("password", "رمز عبور", true), t("email", "ایمیل متصل"), p("phone", "شماره متصل"), secretNote("codes", "کدهای بازیابی"), m("note", "یادداشت")] },
   { id: "site", label: "سایت‌ها و حساب‌ها", icon: "globe", hint: "حساب سایت‌ها و فروشگاه‌ها",
     fields: [t("site", "نام وب‌سایت"), u("url", "نشانی اینترنتی"), t("username", "نام کاربری"), s("password", "رمز عبور", true), t("email", "ایمیل متصل"), p("phone", "شماره متصل"), d("joined", "تاریخ عضویت"), t("plan", "نوع اشتراک"), d("expires", "تاریخ انقضای اشتراک", true), secretNote("codes", "کدهای بازیابی"), m("note", "یادداشت")] },
-  { id: "card", label: "کارت‌های بانکی", icon: "card", hint: "شماره کارت، انقضا و شبا",
-    warn: "CVV2 و رمز کارت رمزنگاری می‌شوند و فقط با رمز اصلی شما باز می‌شوند. رمز پویا (یک‌بارمصرف) ذخیره نمی‌شود، چون هر بار عوض می‌شود.",
-    fields: [t("bank", "نام بانک"), t("holder", "نام دارندهٔ کارت"), { key: "number", label: "شمارهٔ کارت", kind: "card" }, d("expiry", "تاریخ انقضا (مثلاً ۱۴۰۸/۰۵)", true), s("cvv2", "CVV2"), s("pin", "رمز کارت (رمز اول / دوم)"), t("sheba", "شمارهٔ شبا"), t("account", "شمارهٔ حساب"), m("note", "یادداشت")] },
-  { id: "ibank", label: "اینترنت بانک", icon: "business", hint: "ورود به سامانهٔ اینترنت بانک",
-    fields: [t("bank", "نام بانک"), u("url", "نشانی اینترنت بانک"), t("customer", "شمارهٔ مشتری"), t("username", "نام کاربری"), s("password", "رمز ورود", true), t("account", "شمارهٔ حساب مرتبط"), p("phone", "موبایل ثبت‌شده"), t("auth", "روش احراز هویت"), d("changed", "تاریخ آخرین تغییر رمز"), m("note", "یادداشت")] },
-  { id: "mbank", label: "موبایل بانک", icon: "phone-portrait", hint: "همراه‌بانک و برنامه‌های بانکی",
-    fields: [t("bank", "نام بانک"), t("app", "نام نرم‌افزار"), t("username", "نام کاربری"), s("password", "رمز ورود", true), t("customer", "شمارهٔ مشتری"), p("phone", "موبایل متصل"), t("accounts", "حساب‌های مرتبط"), t("status", "وضعیت فعال بودن"), d("installed", "تاریخ نصب"), m("note", "توضیحات")] },
+  { id: "bank", label: "بانک‌ها", icon: "card", hint: "حساب، کارت، اینترنت بانک و موبایل بانک هر بانک در یک جا",
+    warn: "رمز پویا (یک‌بارمصرف) ذخیره نمی‌شود، چون هر بار عوض می‌شود. CVV2 و رمز کارت رمزنگاری می‌شوند و فقط با رمز اصلی شما باز می‌شوند.",
+    fields: [
+      G("مشخصات حساب", { ...t("bank", "نام بانک"), suggestions: BANKS }), G("مشخصات حساب", t("holder", "نام صاحب حساب / دارندهٔ کارت")), G("مشخصات حساب", t("branch", "نام شعبه")), G("مشخصات حساب", t("branchCode", "شمارهٔ (کد) شعبه")),
+      G("مشخصات حساب", t("account", "شمارهٔ حساب")), G("مشخصات حساب", t("sheba", "شمارهٔ شبا")), G("مشخصات حساب", t("customer", "شمارهٔ مشتری")),
+      G("کارت بانکی", { key: "number", label: "شمارهٔ کارت", kind: "card" }), G("کارت بانکی", d("expiry", "تاریخ انقضا (مثلاً ۱۴۰۸/۰۵)", true)), G("کارت بانکی", s("cvv2", "CVV2")), G("کارت بانکی", s("pin", "رمز کارت (رمز اول / دوم)")),
+      G("اینترنت بانک", u("ibank_url", "نشانی اینترنت بانک")), G("اینترنت بانک", t("ibank_user", "نام کاربری")), G("اینترنت بانک", s("ibank_pass", "رمز ورود", true)), G("اینترنت بانک", t("ibank_auth", "روش احراز هویت")), G("اینترنت بانک", d("ibank_changed", "تاریخ آخرین تغییر رمز")),
+      G("موبایل بانک", t("mbank_app", "نام نرم‌افزار")), G("موبایل بانک", t("mbank_user", "نام کاربری")), G("موبایل بانک", s("mbank_pass", "رمز ورود", true)), G("موبایل بانک", p("phone", "موبایل ثبت‌شده در بانک")),
+      m("note", "یادداشت")] },
   { id: "messenger", label: "پیام‌رسان‌ها", icon: "chatbubbles", hint: "Telegram، WhatsApp، Signal، ایتا و …",
     fields: [t("app", "نام پیام‌رسان"), p("phone", "شمارهٔ تلفن"), t("username", "نام کاربری"), s("password", "رمز عبور (در صورت وجود)", true), t("recovery", "ایمیل بازیابی"), secretNote("codes", "کدهای بازیابی"), t("twofa", "وضعیت تأیید دومرحله‌ای"), t("devices", "دستگاه‌های متصل"), d("checked", "تاریخ آخرین بررسی امنیتی")] },
   { id: "computer", label: "رایانه و سیستم‌عامل", icon: "desktop", hint: "Windows، Mac، Linux و حساب‌های محلی",
@@ -76,6 +84,8 @@ export const BUILTIN_CATEGORIES: CategoryDef[] = [
     fields: [t("project", "نام پروژه"), t("service", "نام سرویس"), secretNote("key", "API Key"), secretNote("secret", "API Secret"), secretNote("token", "Access Token"), secretNote("refresh", "Refresh Token"), u("url", "آدرس API"), t("env", "محیط (Development / Production)"), d("created", "تاریخ ایجاد"), d("expires", "تاریخ انقضا", true), m("note", "توضیحات فنی")] },
   { id: "business", label: "اطلاعات کسب‌وکار", icon: "briefcase", hint: "پنل سایت، پیامک، درگاه پرداخت، سامانه‌های مالیاتی و دولتی",
     fields: [t("name", "نام پنل / سامانه"), t("kind", "نوع (پنل سایت، پیامک، درگاه، مالیاتی، دولتی…)"), u("url", "نشانی ورود"), t("username", "نام کاربری"), s("password", "رمز عبور", true), t("owner", "مسئول / ثبت‌کننده"), p("phone", "شمارهٔ متصل"), d("expires", "تاریخ انقضا / تمدید", true), m("note", "یادداشت")] },
+  { id: "address", label: "آدرس‌ها", icon: "location", hint: "آدرس اشخاص، شرکت‌ها، دفاتر و مغازه‌ها با موقعیت",
+    fields: [{ ...t("kind", "نوع (شخص، شرکت، دفتر، مغازه…)"), suggestions: ["شخص", "شرکت", "دفتر", "مغازه", "کارگاه", "منزل"] }, t("contact", "نام طرف / مسئول"), p("phone", "شمارهٔ تماس"), p("phone2", "شمارهٔ تماس دوم"), t("city", "شهر"), m("address", "نشانی"), t("postal", "کد پستی"), { key: "location", label: "موقعیت مکانی", kind: "location" }, m("note", "یادداشت")] },
 ];
 
 export const CUSTOM_PREFIX = "custom:";

@@ -73,19 +73,18 @@ export interface HealthReport {
 export const OLD_PASSWORD_DAYS = 180;
 export const EXPIRY_WARN_DAYS = 30;
 
-function passwordOf(item: VaultItem, custom: CustomCategory[]): string | undefined {
-  const cat = findCategory(item.category, custom);
-  for (const f of cat.fields) if (f.password && item.fields[f.key]) return item.fields[f.key];
-  return undefined;
+function passwordsOf(item: VaultItem, custom: CustomCategory[]): string[] {
+  return findCategory(item.category, custom).fields.filter((f) => f.password && item.fields[f.key]).map((f) => item.fields[f.key]);
 }
 
 /** مرکز سلامت: رمز ضعیف، تکراری، قدیمی و تاریخ‌های نزدیک به انقضا. */
 export function healthReport(items: VaultItem[], custom: CustomCategory[] = [], now = new Date()): HealthReport {
-  const withPw = items.map((item) => ({ item, pw: passwordOf(item, custom) })).filter((x): x is { item: VaultItem; pw: string } => !!x.pw);
-  const weak = withPw.filter((x) => isWeak(x.pw)).map((x) => x.item.id);
-  const groups = new Map<string, string[]>();
-  for (const x of withPw) groups.set(x.pw, [...(groups.get(x.pw) ?? []), x.item.id]);
-  const reused = [...groups.values()].filter((ids) => ids.length > 1);
+  const entries = items.flatMap((item) => passwordsOf(item, custom).map((pw) => ({ item, pw })));
+  const withPw = [...new Map(entries.map((x) => [x.item.id, x])).values()];
+  const weak = [...new Set(entries.filter((x) => isWeak(x.pw)).map((x) => x.item.id))];
+  const groups = new Map<string, Set<string>>();
+  for (const x of entries) groups.set(x.pw, (groups.get(x.pw) ?? new Set()).add(x.item.id));
+  const reused = [...groups.values()].filter((ids) => ids.size > 1).map((ids) => [...ids]);
   const cutoff = now.getTime() - OLD_PASSWORD_DAYS * 86400000;
   const old = withPw.filter((x) => new Date(x.item.updatedAt).getTime() < cutoff).map((x) => x.item.id);
   const expiring: ExpiryAlert[] = [];
@@ -145,3 +144,8 @@ export function subtitleOf(item: VaultItem, custom: CustomCategory[] = []): stri
 
 export const countByCategory = (items: VaultItem[], custom: CustomCategory[] = []) =>
   allCategories(custom).map((c) => ({ category: c, count: items.filter((i) => i.category === c.id).length }));
+
+/** همهٔ رمزهای عبور ذخیره‌شده با شناسهٔ مورد (برای بررسی نشت). */
+export function collectPasswords(items: VaultItem[], custom: CustomCategory[] = []): { id: string; pw: string }[] {
+  return items.flatMap((item) => passwordsOf(item, custom).map((pw) => ({ id: item.id, pw })));
+}

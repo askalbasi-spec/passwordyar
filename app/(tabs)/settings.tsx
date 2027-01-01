@@ -44,6 +44,21 @@ export default function SettingsScreen() {
       </Card>
 
       <Card>
+        <Text style={{ color: colors.text, fontWeight: "700", textAlign: "right", marginBottom: 8 }}>یادآوری تاریخ‌ها با اعلان</Text>
+        <View style={{ flexDirection: "row-reverse", gap: 8 }}>
+          <Chip label="روشن" active={s.prefs.reminders} onPress={() => void s.setPrefs({ reminders: true })} />
+          <Chip label="خاموش" active={!s.prefs.reminders} onPress={() => void s.setPrefs({ reminders: false })} />
+        </View>
+        <Text style={{ color: colors.muted, fontSize: 12, textAlign: "right", marginTop: 6, lineHeight: 20 }}>۳۰ روز، ۷ روز و روز موعدِ تاریخ‌های انقضا و تمدید (کارت، مدارک، لایسنس، سرور…) اعلان می‌آید. متن اعلان هیچ اطلاعاتی از خزانه ندارد.</Text>
+      </Card>
+
+      <Card>
+        <Text style={{ color: colors.text, fontWeight: "700", textAlign: "right", marginBottom: 6 }}>کلید بازیابی</Text>
+        <Text style={{ color: colors.muted, fontSize: 12, textAlign: "right", marginBottom: 8, lineHeight: 20 }}>{s.hasRecovery ? "کلید بازیابی ساخته شده است. اگر گمش کرده‌اید یا لو رفته، کلید تازه بسازید (کلید قبلی از کار می‌افتد)." : "هنوز کلید بازیابی ندارید؛ اگر رمز اصلی را فراموش کنید اطلاعات برنمی‌گردد."}</Text>
+        <Button kind="ghost" icon="key" label={s.hasRecovery ? "ساخت کلید بازیابی تازه" : "ساخت کلید بازیابی"} onPress={() => void s.createRecoveryKey()} />
+      </Card>
+
+      <Card>
         <Text style={{ color: colors.text, fontWeight: "700", textAlign: "right", marginBottom: 6 }}>ورود با اثر انگشت / قفل گوشی</Text>
         {s.biometricAvailable ? (
           s.prefs.biometric ? (
@@ -62,7 +77,7 @@ export default function SettingsScreen() {
         <Button style={{ marginBottom: 8 }} kind="ghost" icon="key-outline" label="تغییر رمز اصلی" onPress={() => setSheet("password")} />
         <Button style={{ marginBottom: 8 }} kind="ghost" icon="share-outline" label="گرفتن پشتیبان رمزنگاری‌شده" onPress={() => void s.exportBackup().catch((e) => toast(message(e)))} />
         <Button kind="ghost" icon="download-outline" label="بازیابی از پشتیبان" onPress={() => setSheet("import")} />
-        <Text style={{ color: colors.muted, fontSize: 12, textAlign: "right", marginTop: 8, lineHeight: 20 }}>فایل پشتیبان با رمز اصلیِ زمان ساخت باز می‌شود. آن را جایی امن (فضای ابری یا حافظهٔ دیگر) نگه دارید.</Text>
+        <Text style={{ color: colors.muted, fontSize: 12, textAlign: "right", marginTop: 8, lineHeight: 20 }}>فایل پشتیبان شامل اطلاعات و تصاویر (هر دو رمزنگاری‌شده) است و با رمز اصلیِ زمان ساخت باز می‌شود. آن را جایی امن (فضای ابری یا حافظهٔ دیگر) نگه دارید.</Text>
       </Card>
 
       <Card>

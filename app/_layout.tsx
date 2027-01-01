@@ -7,7 +7,8 @@ import { useEffect } from "react";
 import { I18nManager, Platform, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { SetupScreen, UnlockScreen } from "@/components/LockScreens";
+import { RecoveryKeyScreen, SetupScreen, UnlockScreen } from "@/components/LockScreens";
+import { setupNotificationHandler } from "@/lib/reminders";
 import { SessionProvider, useSession } from "@/lib/session";
 import { colors } from "@/lib/theme";
 
@@ -17,12 +18,14 @@ if (Platform.OS !== "web") {
   I18nManager.forceRTL(false);
 }
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
+setupNotificationHandler();
 
 function Gate() {
-  const { state } = useSession();
+  const { state, recoveryToShow } = useSession();
   if (state === "loading") return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   if (state === "setup") return <SetupScreen />;
   if (state === "locked") return <UnlockScreen />;
+  if (recoveryToShow) return <RecoveryKeyScreen />;
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Screen name="(tabs)" />

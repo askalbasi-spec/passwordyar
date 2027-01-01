@@ -34,7 +34,7 @@ const config: ExpoConfig = {
     package: bundleId,
     versionCode: Number(process.env.ANDROID_VERSION_CODE || 1),
     permissions: ["USE_BIOMETRIC", "USE_FINGERPRINT", "VIBRATE"],
-    blockedPermissions: ["READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "RECORD_AUDIO", "CAMERA"],
+    blockedPermissions: ["READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "RECORD_AUDIO"],
   },
   plugins: [
     "expo-asset",
@@ -44,6 +44,9 @@ const config: ExpoConfig = {
     "expo-sharing",
     "expo-document-picker",
     ["expo-local-authentication", { faceIDPermission: false }],
+    ["expo-image-picker", { cameraPermission: "برای عکس‌گرفتن از کارت، مدارک و اسناد و ذخیرهٔ رمزنگاری‌شدهٔ آن‌ها به دوربین نیاز است.", photosPermission: false, microphonePermission: false }],
+    ["expo-location", { locationWhenInUsePermission: "برای ثبت موقعیت مکانی آدرس‌ها به موقعیت شما نیاز است." }],
+    "expo-notifications",
     "./plugins/withSecureAndroid",
     [
       "expo-splash-screen",
