@@ -11,9 +11,10 @@ export interface Prefs {
   lockUntil: number; // epoch ms
   profileName: string;
   reminders: boolean;
+  allowScreenshots: boolean;
 }
 
-export const DEFAULT_PREFS: Prefs = { autoLockSeconds: 30, clipboardSeconds: 30, biometric: false, failedAttempts: 0, lockUntil: 0, profileName: "", reminders: true };
+export const DEFAULT_PREFS: Prefs = { autoLockSeconds: 30, clipboardSeconds: 30, biometric: false, failedAttempts: 0, lockUntil: 0, profileName: "", reminders: true, allowScreenshots: false };
 
 export async function loadPrefs(): Promise<Prefs> {
   try {

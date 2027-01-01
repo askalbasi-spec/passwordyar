@@ -81,6 +81,15 @@ export default function SettingsScreen() {
       </Card>
 
       <Card>
+        <Text style={{ color: colors.text, fontWeight: "700", textAlign: "right", marginBottom: 8 }}>اسکرین‌شات</Text>
+        <View style={{ flexDirection: "row-reverse", gap: 8 }}>
+          <Chip label="ممنوع (امن‌تر)" active={!s.prefs.allowScreenshots} onPress={() => void s.setPrefs({ allowScreenshots: false })} />
+          <Chip label="مجاز" active={s.prefs.allowScreenshots} onPress={() => void s.setPrefs({ allowScreenshots: true })} />
+        </View>
+        <Text style={{ color: colors.muted, fontSize: 12, textAlign: "right", marginTop: 6, lineHeight: 20 }}>به‌طور پیش‌فرض عکس‌گرفتن از صفحه ممنوع است. برای گرفتن تصویر معرفی برنامه موقتاً «مجاز» کنید و بعد حتماً به «ممنوع» برگردانید.</Text>
+      </Card>
+
+      <Card>
         <Button kind="ghost" icon="lock-closed" label="قفل کردن اکنون" onPress={s.lock} />
         <View style={{ height: 8 }} />
         <Button kind="danger" icon="trash-outline" label="پاک کردن کامل گاوصندوق"

@@ -20,6 +20,16 @@ if (Platform.OS !== "web") {
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 setupNotificationHandler();
 
+/** جلوگیری از اسکرین‌شات و دیده‌شدن در لیست برنامه‌های اخیر (مگر کاربر در تنظیمات اجازه دهد). */
+function ScreenGuard() {
+  const { prefs } = useSession();
+  useEffect(() => {
+    if (prefs.allowScreenshots) void ScreenCapture.allowScreenCaptureAsync().catch(() => undefined);
+    else void ScreenCapture.preventScreenCaptureAsync().catch(() => undefined);
+  }, [prefs.allowScreenshots]);
+  return null;
+}
+
 function Gate() {
   const { state, recoveryToShow } = useSession();
   if (state === "loading") return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
@@ -43,12 +53,11 @@ export default function RootLayout() {
   useEffect(() => {
     if (fontsLoaded || fontError) SplashScreen.hideAsync().catch(() => undefined);
   }, [fontsLoaded, fontError]);
-  // جلوگیری از اسکرین‌شات و دیده‌شدن در لیست برنامه‌های اخیر
-  useEffect(() => { ScreenCapture.preventScreenCaptureAsync().catch(() => undefined); }, []);
   if (!fontsLoaded && !fontError) return null;
   return (
     <SafeAreaProvider>
       <SessionProvider>
+        <ScreenGuard />
         <Gate />
         <StatusBar style="light" />
       </SessionProvider>
